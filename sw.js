@@ -1,7 +1,7 @@
 // HQ360 IT Portal - service worker
 // App files are cached so the app opens instantly.
 // Ticket data always comes live from Google (never cached here).
-const CACHE = 'hq360-it-v1';
+const CACHE = 'hq360-it-v2';
 const SHELL = [
   './',
   './index.html',
@@ -40,7 +40,8 @@ self.addEventListener('fetch', event => {
   if (isPageOrConfig) {
     // Network first: you always get the latest design/settings; cache if offline.
     event.respondWith(
-      fetch(req)
+      // no-store: always get the newest version from GitHub (skips the 10-minute browser cache)
+      fetch(req, { cache: 'no-store' })
         .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })
         .catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
     );
