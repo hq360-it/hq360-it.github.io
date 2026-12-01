@@ -92,6 +92,8 @@
     .badge-closed{background:rgba(16,185,129,.14);color:#047857}
     .badge-pending{background:rgba(245,158,11,.16);color:#b45309}
     .badge-ongoing{background:rgba(8,145,178,.14);color:#0e7490}
+    .badge-arch{background:#eef2f7;color:#475569}.badge-arch:before{display:none}
+    .tag-arch{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;color:#64748b;background:#eef2f7;border-radius:5px;padding:1px 5px;vertical-align:middle}
 
     .main{min-width:0;display:flex;flex-direction:column}
     .topbar{padding-top:max(14px,env(safe-area-inset-top))!important;background:linear-gradient(90deg,var(--teal-deep),var(--teal-dark) 60%,#0d6474);color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px;position:sticky;top:0;z-index:15}
@@ -166,7 +168,7 @@
     .td-desc{max-width:280px;white-space:pre-wrap;word-break:break-word}
     .tid{font-weight:800;color:var(--teal-dark);white-space:nowrap}
     .empty{color:var(--muted);padding:28px;text-align:center}
-    .filters{display:grid;grid-template-columns:1.6fr repeat(3,1fr) auto;gap:8px;margin-bottom:12px}
+    .filters{display:grid;grid-template-columns:1fr 1.6fr repeat(3,1fr) auto;gap:8px;margin-bottom:12px}
     .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
     .pager .btns{display:flex;gap:6px;align-items:center}
     .action-status-select{padding:6px 8px;font-size:12.5px;min-width:112px;width:auto}
@@ -283,6 +285,7 @@
                 <button data-r="7">7D</button><button data-r="14">14D</button><button data-r="30">30D</button><button data-r="90">90D</button><button data-r="all" class="on">All</button>
               </div>
             </div>
+            <div class="slicer"><label>Data</label><select id="slArchive" onchange="setArchive(this.value)"><option value="">Current tickets</option><option value="6">+ Archive: last 6 months</option><option value="12">+ Archive: last 1 year</option><option value="0">+ Archive: all</option></select></div>
             <div class="slicer"><label>Department</label><select id="slDept" onchange="setFilter('dept',this.value)"><option value="">All</option></select></div>
             <div class="slicer"><label>Status</label><select id="slStatus" onchange="setFilter('status',this.value)"><option value="">All</option></select></div>
             <div class="slicer"><label>Issue Type</label><select id="slIssue" onchange="setFilter('issue',this.value)"><option value="">All</option></select></div>
@@ -318,6 +321,7 @@
             <div class="tile-h"><h3 id="ticketsTitle">All Tickets</h3><span class="small" id="ticketTableCount">0 records</span></div>
             <div class="tile-b">
               <div class="filters">
+                <select id="tblArchive" onchange="setArchive(this.value)"><option value="">Current tickets</option><option value="6">+ Archive: 6 months</option><option value="12">+ Archive: 1 year</option><option value="0">+ Archive: all</option></select>
                 <input id="searchInput" placeholder="Search ticket, employee code, employee, email, department, issue..." oninput="debouncedTable()">
                 <select id="statusFilter" onchange="tablePage=1;renderTicketsTable()"><option value="">All Status</option></select>
                 <select id="issueTypeFilter" onchange="tablePage=1;renderTicketsTable()"><option value="">All Issue Types</option></select>
@@ -405,6 +409,8 @@
     let dashboardData=null, charts={}, currentUser=null, currentPermissions=null;
     let ticketSubmitting=false, submitCooldownTimer=null, loadingDashboard=false;
     let tablePage=1; const TABLE_PAGE_SIZE=50;
+    let lastFullTs=0; const VERSION_CHECK_MAX_AGE=10*60*1000; // full download at least every 10 min
+    let archiveSel='', archiveStore={months:null,tickets:[]}, archiveView=[];
     const SUBMIT_COOLDOWN_SECONDS=60;
     const DASHBOARD_LOCAL_CACHE_KEY='hq360_fast_dashboard_cache_v2';
     const DASHBOARD_LOCAL_CACHE_MS=12*60*60*1000; // show last data instantly, always refresh in background
@@ -463,8 +469,8 @@
     }
 
     /* ---------- local cache: instant paint, refresh in background ---------- */
-    function getLocalDashboardCache(){try{const raw=localStorage.getItem(DASHBOARD_LOCAL_CACHE_KEY);if(!raw)return null;const obj=JSON.parse(raw);if(!obj||obj.token!==token||!obj.data)return null;if(Date.now()-Number(obj.ts||0)>DASHBOARD_LOCAL_CACHE_MS)return null;return obj.data}catch(e){return null}}
-    function saveLocalDashboardCache(data){try{localStorage.setItem(DASHBOARD_LOCAL_CACHE_KEY,JSON.stringify({token,ts:Date.now(),data}))}catch(e){}}
+    function getLocalDashboardCache(){try{const raw=localStorage.getItem(DASHBOARD_LOCAL_CACHE_KEY);if(!raw)return null;const obj=JSON.parse(raw);if(!obj||obj.token!==token||!obj.data)return null;if(Date.now()-Number(obj.ts||0)>DASHBOARD_LOCAL_CACHE_MS)return null;lastFullTs=Number(obj.ts||0);return obj.data}catch(e){return null}}
+    function saveLocalDashboardCache(data){lastFullTs=Date.now();try{localStorage.setItem(DASHBOARD_LOCAL_CACHE_KEY,JSON.stringify({token,ts:lastFullTs,data}))}catch(e){}}
     function renderFastCachedDashboard(){
       const cached=getLocalDashboardCache();
       if(cached&&!dashboardData){showApp();prepTickets(cached);dashboardData=cached;currentUser=cached.user;currentPermissions=cached.permissions;applyRoleUI();renderDashboard(cached,true);setTicketUserFields();refreshSubmitButtonState();return true}
@@ -491,9 +497,16 @@
       const usedCache=renderFastCachedDashboard();
       if(!usedCache&&!dashboardData)showToast('Loading portal...');
       if(loadingDashboard)return; loadingDashboard=true; setRefreshing(true);
+      // Send our data version: if nothing changed, server replies instantly with a tiny "unchanged" message.
+      const knownVersion=(dashboardData&&dashboardData.dataVersion&&Date.now()-lastFullTs<VERSION_CHECK_MAX_AGE)?dashboardData.dataVersion:'';
       google.script.run.withSuccessHandler(data=>{
         loadingDashboard=false;setRefreshing(false);
         if(/Loading portal/.test($('toast').textContent))$('toast').classList.remove('show');
+        if(data&&data.unchanged&&dashboardData){
+          showApp();currentUser=data.user||currentUser;currentPermissions=data.permissions||currentPermissions;
+          $('lastUpdated').textContent='Last refresh: '+data.generatedAt+' (up to date)';
+          return;
+        }
         showApp();saveLocalDashboardCache(data);prepTickets(data);
         dashboardData=data;currentUser=data.user;currentPermissions=data.permissions;
         applyRoleUI();renderDashboard(data,false);setTicketUserFields();refreshSubmitButtonState();
@@ -501,13 +514,47 @@
         loadingDashboard=false;setRefreshing(false);
         if(!usedCache&&!dashboardData){localStorage.removeItem('hq360_it_token');token='';showLogin()}
         showToast(err.message);
-      }).getDashboardData(token);
+      }).getDashboardData(token,knownVersion);
     }
 
     /* ---------- data prep (done once per load = fast filtering) ---------- */
     function canonStatus(s){const v=String(s||'').toLowerCase().trim();if(['closed','resolved','done','completed'].includes(v))return'Closed';if(['in progress','ongoing','progress','working','assigned'].includes(v))return'In Progress';if(['pending','new','open'].includes(v))return'Pending';return String(s||'').trim()||'Blank'}
     function parseTs(v){if(!v)return 0;const d=new Date(v);if(!isNaN(d.getTime()))return d.getTime();const m=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(m)return new Date(+m[3],+m[1]-1,+m[2],+m[4],+m[5],+(m[6]||0)).getTime();return 0}
-    function prepTickets(data){(data.allTickets||[]).forEach(t=>{t._ms=parseTs(t.timestamp);t._st=canonStatus(t.status);t._issues=String(t.issueType||'').split(',').map(v=>v.trim()).filter(Boolean);t._hay=[t.ticketId,t.status,t.employeeCode,t.remarks,t.timestamp,t.employeeName,t.email,t.department,t.issueType,t.priorityType,t.issueDescription,t.createdByEmail].join(' ').toLowerCase()})}
+    function prepTickets(data){prepList(data.allTickets||[])}
+    function prepList(list){list.forEach(t=>{t._ms=parseTs(t.timestamp);t._st=canonStatus(t.status);t._issues=String(t.issueType||'').split(',').map(v=>v.trim()).filter(Boolean);t._hay=[t.ticketId,t.status,t.employeeCode,t.remarks,t.timestamp,t.employeeName,t.email,t.department,t.issueType,t.priorityType,t.issueDescription,t.createdByEmail,t.archived?'archived':''].join(' ').toLowerCase()})}
+
+    /* ---------- archive (old months, read-only) ---------- */
+    function dataset(){
+      const cur=(dashboardData&&dashboardData.allTickets)||[];
+      if(!archiveView.length)return cur;
+      const seen=new Set(cur.map(t=>t.ticketId));
+      return cur.concat(archiveView.filter(t=>!seen.has(t.ticketId)));
+    }
+    function archiveCutoff(m){if(!m)return 0;const d=new Date();d.setMonth(d.getMonth()-m);return d.getTime()}
+    function applyArchiveView(){
+      const m=Number(archiveSel);
+      archiveView=archiveSel===''?[]:archiveStore.tickets.filter(t=>!m||t._ms>=archiveCutoff(m));
+      if($('slArchive'))$('slArchive').value=archiveSel;if($('tblArchive'))$('tblArchive').value=archiveSel;
+      fillSlicers(dashboardData);renderDashboardVisuals();tablePage=1;
+      if($('tickets').classList.contains('active'))renderTicketsTable();
+      if($('reports').classList.contains('active'))renderReportCharts();
+    }
+    function setArchive(v){
+      archiveSel=v;
+      if(v===''||!dashboardData){applyArchiveView();return}
+      const m=Number(v);
+      const have=archiveStore.months!==null&&(archiveStore.months===0||(m!==0&&archiveStore.months>=m));
+      if(have){applyArchiveView();showToast('Archive: '+archiveView.length+' tickets added.');return}
+      showToast('Loading archive...');setRefreshing(true);
+      google.script.run.withSuccessHandler(r=>{
+        setRefreshing(false);
+        const list=(r&&r.tickets)||[];prepList(list);
+        archiveStore={months:Number(r.months||0),tickets:list};
+        if(archiveSel!==v)return;
+        applyArchiveView();
+        showToast(archiveView.length?('Archive: '+archiveView.length+' tickets added.'):'No archived tickets for this period.');
+      }).withFailureHandler(err=>{setRefreshing(false);archiveSel='';applyArchiveView();showToast('Archive error: '+err.message)}).getArchivedTickets(token,m);
+    }
 
     function renderDashboard(data,fromCache){
       $('lastUpdated').textContent='Last refresh: '+data.generatedAt+(fromCache?' (cached — updating...)':'');
@@ -528,7 +575,7 @@
       fillSelect('formDepartment',[''].concat(depts),'Select Department');
     }
     function fillSlicers(data){
-      const t=data.allTickets||[],d=data.dropdowns||{};
+      const t=dataset(),d=(data&&data.dropdowns)||{};
       const depts=[...new Set((d.departments||[]).concat(t.map(x=>x.department).filter(Boolean)))].sort();
       const issues=[...new Set((d.issueTypes||fallbackIssueTypes).concat(...t.map(x=>x._issues||[])))];
       fillSelect('slDept',[''].concat(depts),'All');fillSelect('slStatus',[''].concat(STATUS_ORDER),'All');fillSelect('slIssue',[''].concat(issues),'All');
@@ -553,7 +600,7 @@
       $('filterChips').innerHTML=Object.keys(names).filter(k=>F[k]).map(k=>`<span class="chip">${names[k]}: ${escapeHtml(F[k])}<button title="Remove" onclick="setFilter('${k}','')">×</button></span>`).join('');
     }
     function filteredTickets(){
-      const all=(dashboardData&&dashboardData.allTickets)||[];
+      const all=dataset();
       let cutoff=0;if(F.range!=='all'){const d=new Date();d.setHours(0,0,0,0);cutoff=d.getTime()-(Number(F.range)-1)*864e5}
       return all.filter(t=>(!cutoff||t._ms>=cutoff)&&(!F.dept||t.department===F.dept)&&(!F.status||t._st===F.status)&&(!F.issue||t._issues.includes(F.issue))&&(!F.emp||(t.employeeName||t.employeeCode)===F.emp));
     }
@@ -656,10 +703,10 @@
     /* ---------- REPORTS ---------- */
     function renderReportCharts(){
       if(!dashboardData)return;
-      const t=dashboardData.allTickets||[];
+      const t=dataset();
       if(window.Chart){
-        renderVBarStatic('departmentChart',sortedEntries(dashboardData.departmentCounts||countBy(t,x=>x.department)));
-        renderVBarStatic('employeeCodeChart',sortedEntries(dashboardData.employeeCodeCounts||countBy(t,x=>x.employeeCode)));
+        renderVBarStatic('departmentChart',sortedEntries(countBy(t,x=>x.department)));
+        renderVBarStatic('employeeCodeChart',sortedEntries(countBy(t,x=>x.employeeCode)));
       }
       const high=t.filter(x=>['high','critical'].includes(String(x.priorityType||'').toLowerCase().trim())).sort((a,b)=>b._ms-a._ms);
       $('highBody').innerHTML=high.length?high.map(x=>`<tr><td class="tid">${escapeHtml(x.ticketId)}</td><td>${escapeHtml(x.employeeCode)}</td><td>${escapeHtml(x.employeeName)}</td><td>${escapeHtml(x.issueType)}</td><td>${statusBadge(x.status)}</td><td>${escapeHtml(x.createdByEmail)}</td><td style="white-space:nowrap">${escapeHtml(x.timestamp)}</td></tr>`).join(''):'<tr><td colspan="7" class="empty">No High / Critical tickets.</td></tr>';
@@ -671,7 +718,7 @@
     function tableRows(){
       if(!dashboardData)return[];
       const search=$('searchInput').value.toLowerCase().trim(),status=$('statusFilter').value,issueType=$('issueTypeFilter').value,employeeCode=$('employeeCodeFilter').value;
-      return(dashboardData.allTickets||[]).filter(x=>(!search||x._hay.includes(search))&&(!status||x.status===status||x._st===status)&&(!issueType||x._issues.includes(issueType))&&(!employeeCode||x.employeeCode===employeeCode));
+      return dataset().filter(x=>(!search||x._hay.includes(search))&&(!status||x.status===status||x._st===status)&&(!issueType||x._issues.includes(issueType))&&(!employeeCode||x.employeeCode===employeeCode));
     }
     function renderTicketsTable(){
       if(!dashboardData)return;
@@ -683,7 +730,7 @@
       $('pageNum').textContent=`Page ${tablePage} / ${pages}`;$('prevPage').disabled=tablePage<=1;$('nextPage').disabled=tablePage>=pages;
       const b=$('allTicketsBody');
       if(!slice.length){b.innerHTML='<tr><td colspan="11" class="empty">No tickets found.</td></tr>';return}
-      b.innerHTML=slice.map(x=>`<tr><td class="tid">${escapeHtml(x.ticketId)}</td><td>${statusBadge(x.status)}</td><td>${escapeHtml(x.employeeCode)}</td><td>${escapeHtml(x.employeeName)}</td><td>${escapeHtml(x.email)}</td><td>${escapeHtml(x.department)}</td><td>${escapeHtml(x.issueType)}</td><td class="td-desc">${escapeHtml(x.issueDescription)}</td><td class="td-desc">${escapeHtml(x.remarks)}</td><td>${escapeHtml(x.createdByEmail)}</td><td>${statusActionDropdown(x)}</td></tr>`).join('');
+      b.innerHTML=slice.map(x=>`<tr><td class="tid">${escapeHtml(x.ticketId)}${x.archived?'<span class="tag-arch">ARCHIVE</span>':''}</td><td>${statusBadge(x.status)}</td><td>${escapeHtml(x.employeeCode)}</td><td>${escapeHtml(x.employeeName)}</td><td>${escapeHtml(x.email)}</td><td>${escapeHtml(x.department)}</td><td>${escapeHtml(x.issueType)}</td><td class="td-desc">${escapeHtml(x.issueDescription)}</td><td class="td-desc">${escapeHtml(x.remarks)}</td><td>${escapeHtml(x.createdByEmail)}</td><td>${statusActionDropdown(x)}</td></tr>`).join('');
     }
     function changePage(d){tablePage+=d;renderTicketsTable();document.querySelector('#tickets .table-wrap').scrollTop=0}
     function exportCsv(){
@@ -695,6 +742,7 @@
     }
 
     function statusActionDropdown(ticket){
+      if(ticket.archived)return `<span class="badge badge-arch">Archived</span>`;
       const current=String(ticket.status||'Pending').trim()||'Pending';
       if(!currentPermissions||!currentPermissions.canUpdateStatus)return `<span class="view-only-status">View Only</span>`;
       const ticketId=escapeJs(ticket.ticketId),currentLower=current.toLowerCase();
@@ -735,7 +783,7 @@
       google.script.run.withSuccessHandler(r=>{
         ticketSubmitting=false;startSubmitCooldown(r.cooldownSeconds||SUBMIT_COOLDOWN_SECONDS);
         const sentTo=r.confirmationEmail||(currentUser&&currentUser.email)||'';
-        const emailMsg=r.emailSent?'\n\nConfirmation email has been sent to '+sentTo:'';
+        const emailMsg=r.emailSent?'\n\nConfirmation email has been sent to '+sentTo:(r.emailQueued&&sentTo?'\n\nConfirmation email will reach '+sentTo+' within a minute.':'');
         $('successText').textContent='Ticket ID: '+r.ticketId+'\nStatus: Pending'+emailMsg;$('successModal').classList.add('show');
         showToast(r.message+' Ticket ID: '+r.ticketId);
         try{localStorage.removeItem(DASHBOARD_LOCAL_CACHE_KEY)}catch(e){}
