@@ -1,6 +1,1 @@
-// =============================================================
-// HQ360 IT Portal - App Settings
-// Apne Google Apps Script web app ka "/exec" wala link neeche
-// quotes ke andar paste karein. (Deploy -> Manage deployments)
-// =============================================================
-window.HQ360_API_URL = 'PASTE_YOUR_EXEC_URL_HERE';
+window.HQ360_API_URL = 'https://script.google.com/macros/s/AKfycbwHD0_THpHM3uLwFAB2oM52lL8JyQhv2XU4KH1kwUV0KX1oiE8FE5kO5uDV9iYw9fL8/exec';
