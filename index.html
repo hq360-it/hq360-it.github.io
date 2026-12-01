@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>HQ360 IT Portal</title>
+  <meta name="theme-color" content="#0f4c5c">
+  <meta name="description" content="HQ360 IT Support Portal">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/favicon.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HQ360 IT">
+  <link rel="preload" href="chart.umd.js" as="script">
+  <script src="config.js"></script>
+  <script defer src="chart.umd.js"></script>
+  <style>
+    :root{
+      --bg:#eefdff;--panel:#fff;--border:#c9edf3;--border-soft:#e2f6f9;--text:#0f172a;--muted:#64748b;
+      --teal:#06aec4;--teal-2:#0891b2;--teal-dark:#0f4c5c;--teal-deep:#0b3a46;
+      --green:#10b981;--orange:#f59e0b;--red:#ef4444;
+      --shadow:0 1px 2px rgba(15,76,92,.06),0 8px 24px rgba(6,174,196,.08);
+      --radius:12px
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0}
+    body{font-family:"Segoe UI",Inter,system-ui,-apple-system,Arial,sans-serif;background:linear-gradient(180deg,#effdff 0%,#e9fbfd 100%);color:var(--text);min-height:100vh;font-size:14px;-webkit-font-smoothing:antialiased}
+    button,input,select,textarea{font:inherit}
+    .hidden{display:none!important}
+
+    /* ---------- LOGIN ---------- */
+    #loginScreen{min-height:100vh;display:grid;grid-template-columns:1.1fr 1fr}
+    .login-hero{background:linear-gradient(150deg,var(--teal-deep) 0%,var(--teal-dark) 45%,#0998ad 100%);color:#fff;padding:48px 56px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+    .login-hero:before,.login-hero:after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.06)}
+    .login-hero:before{width:420px;height:420px;right:-140px;top:-120px}
+    .login-hero:after{width:300px;height:300px;left:-90px;bottom:-110px}
+    .hero-logo{background:#fff;border-radius:14px;padding:10px 16px;display:inline-flex;align-self:flex-start;box-shadow:0 10px 30px rgba(0,0,0,.18);position:relative;z-index:1}
+    .hero-logo img{height:48px;width:auto;display:block}
+    .hero-copy{position:relative;z-index:1}
+    .hero-copy h1{font-size:40px;line-height:1.1;margin:0 0 12px;letter-spacing:-.03em}
+    .hero-copy p{margin:0;opacity:.85;max-width:420px;line-height:1.5}
+    .hero-kpis{display:flex;gap:12px;position:relative;z-index:1;flex-wrap:wrap}
+    .hero-kpi{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px 16px;min-width:130px}
+    .hero-kpi b{display:block;font-size:13px}.hero-kpi span{font-size:12px;opacity:.8}
+    .login-side{display:grid;place-items:center;padding:32px}
+    .login-card{width:min(400px,100%);background:#fff;border:1px solid var(--border);border-radius:18px;box-shadow:var(--shadow);padding:32px}
+    .login-card h2{margin:0 0 4px;color:var(--teal-dark);font-size:24px;letter-spacing:-.02em}
+    .login-card .sub{margin:0 0 24px;color:var(--muted);font-size:13px}
+
+    /* ---------- FORM CONTROLS ---------- */
+    label{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:#334155;text-transform:none}
+    input,select,textarea{width:100%;background:#fbfeff;border:1px solid #bce8ef;color:var(--text);padding:10px 12px;border-radius:9px;outline:none;transition:border-color .15s,box-shadow .15s}
+    input:focus,select:focus,textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(6,182,212,.16)}
+    input[readonly]{background:#ecfdff;color:var(--teal-2);font-weight:700}
+    .field{margin-bottom:14px}
+    .btn{border:1px solid var(--border);background:#fff;color:var(--teal-dark);padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:6px;transition:background .15s,border-color .15s,box-shadow .15s;white-space:nowrap}
+    .btn:hover{border-color:var(--teal);background:#f3feff}
+    .btn svg{width:15px;height:15px}
+    .btn-primary{border:none;background:linear-gradient(135deg,#0998ad,#06b6d4);color:#fff;box-shadow:0 6px 16px rgba(6,174,196,.28)}
+    .btn-primary:hover{background:linear-gradient(135deg,#087f92,#10c9e8)}
+    .btn-block{width:100%;justify-content:center;padding:12px}
+    .btn:disabled{opacity:.6;cursor:not-allowed;box-shadow:none}
+    .submit-wait-message{margin-top:10px;padding:10px 12px;border-radius:9px;background:#ecfdff;border:1px solid #bce8ef;color:var(--teal-dark);font-weight:600;font-size:13px;display:none}
+    .submit-wait-message.show{display:block}
+
+    /* ---------- APP SHELL ---------- */
+    .app{display:none;grid-template-columns:232px 1fr;min-height:100vh}
+    .sidebar{background:#fff;border-right:1px solid var(--border);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;padding:16px 12px}
+    .brand{display:flex;align-items:center;gap:10px;padding:4px 6px 18px;border-bottom:1px solid var(--border-soft);margin-bottom:12px}
+    .hq-logo-sm{height:32px;width:auto;display:block;flex:none}
+    .brand-text{font-size:15px;font-weight:800;color:var(--teal-dark);padding-left:10px;border-left:2px solid var(--border);line-height:1.1}
+    .nav-label{font-size:10px;font-weight:800;letter-spacing:.12em;color:#94a3b8;padding:6px 10px;text-transform:uppercase}
+    .nav{display:flex;flex-direction:column;gap:2px}
+    .nav button{all:unset;cursor:pointer;padding:10px 12px;border-radius:8px;color:#475569;display:flex;align-items:center;gap:10px;font-weight:600;font-size:13.5px;position:relative;transition:background .15s,color .15s}
+    .nav button svg{width:18px;height:18px;flex:none}
+    .nav button:hover{background:#f0fdff;color:var(--teal-dark)}
+    .nav button.active{background:linear-gradient(90deg,rgba(6,174,196,.16),rgba(6,174,196,.04));color:var(--teal-dark)}
+    .nav button.active:before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--teal)}
+    .side-foot{margin-top:auto;border-top:1px solid var(--border-soft);padding-top:12px}
+    .user-card{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;background:#f6feff;border:1px solid var(--border-soft)}
+    .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#0998ad,#06b6d4);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
+    .user-meta{min-width:0;font-size:12px;color:var(--muted);line-height:1.35}
+    .user-meta strong{color:var(--text);font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;white-space:nowrap}
+    .badge:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+    .role-badge{background:rgba(6,182,212,.14);color:#075985;margin-top:4px}
+    .role-badge:before{display:none}
+    .sync{font-size:11px;color:var(--muted);margin:10px 4px;display:flex;gap:6px;align-items:flex-start;line-height:1.35}
+    .sync i{width:8px;height:8px;border-radius:50%;background:var(--green);margin-top:3px;flex:none;box-shadow:0 0 0 3px rgba(16,185,129,.18)}
+    .badge-closed{background:rgba(16,185,129,.14);color:#047857}
+    .badge-pending{background:rgba(245,158,11,.16);color:#b45309}
+    .badge-ongoing{background:rgba(8,145,178,.14);color:#0e7490}
+
+    .main{min-width:0;display:flex;flex-direction:column}
+    .topbar{padding-top:max(14px,env(safe-area-inset-top))!important;background:linear-gradient(90deg,var(--teal-deep),var(--teal-dark) 60%,#0d6474);color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px;position:sticky;top:0;z-index:15}
+    .title h1{margin:0;font-size:20px;letter-spacing:-.01em}
+    .title p{margin:2px 0 0;font-size:12.5px;opacity:.8}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    .topbar .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff}
+    .topbar .btn:hover{background:rgba(255,255,255,.2)}
+    .topbar .btn-primary{background:#fff;color:var(--teal-dark);border:none}
+    .topbar .btn-primary:hover{background:#ecfdff}
+    .spin svg{animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .content{padding:18px 24px 40px}
+    .page{display:none}.page.active{display:block;animation:fade .2s ease}
+    @keyframes fade{from{opacity:.4}to{opacity:1}}
+
+    /* ---------- POWER BI STYLE TILES ---------- */
+    .slicers{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+    .slicer{display:flex;flex-direction:column;min-width:150px;flex:1}
+    .slicer label{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:4px}
+    .slicer select{padding:7px 10px;font-size:13px}
+    .seg{display:inline-flex;border:1px solid #bce8ef;border-radius:9px;overflow:hidden;background:#fbfeff}
+    .seg button{all:unset;cursor:pointer;padding:7px 11px;font-size:12.5px;font-weight:700;color:#475569;border-right:1px solid #e0f5f8}
+    .seg button:last-child{border-right:0}
+    .seg button.on{background:var(--teal);color:#fff}
+    .slicer-date{flex:0 0 auto;min-width:auto}
+    .chips{display:flex;gap:6px;flex-wrap:wrap;width:100%}
+    .chip{display:inline-flex;align-items:center;gap:6px;background:#ecfdff;border:1px solid #bce8ef;color:var(--teal-dark);font-size:12px;font-weight:700;padding:4px 6px 4px 10px;border-radius:999px}
+    .chip button{all:unset;cursor:pointer;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:12px}
+    .chip button:hover{background:#fee2e2;color:#b91c1c}
+
+    .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
+    .kpi{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px 12px;box-shadow:var(--shadow);position:relative;overflow:hidden;cursor:pointer;transition:transform .15s,box-shadow .15s}
+    .kpi:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(6,174,196,.14)}
+    .kpi:before{content:"";position:absolute;left:0;top:0;right:0;height:3px;background:var(--accent,var(--teal))}
+    .kpi.sel{outline:2px solid var(--accent,var(--teal));outline-offset:-2px}
+    .kpi-head{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+    .kpi-ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent,var(--teal)) 14%,transparent);color:var(--accent,var(--teal))}
+    .kpi-ico svg{width:16px;height:16px}
+    .kpi-value{font-size:30px;font-weight:800;letter-spacing:-.03em;margin:6px 0 2px;color:var(--text);font-variant-numeric:tabular-nums}
+    .kpi-sub{font-size:12px;color:var(--muted)}
+    .kpi-bar{height:5px;border-radius:5px;background:#e6f7fa;margin-top:8px;overflow:hidden}
+    .kpi-bar i{display:block;height:100%;background:var(--accent,var(--teal));border-radius:5px;width:0;transition:width .4s}
+
+    .viz-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+    .tile{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);min-width:0;display:flex;flex-direction:column}
+    .tile-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px 6px}
+    .tile-h h3{margin:0;font-size:13.5px;color:var(--teal-dark);font-weight:700}
+    .tile-h .small{font-size:11px;color:var(--muted)}
+    .tile-b{padding:6px 14px 14px;flex:1;min-height:0}
+    .chart-box{position:relative;height:260px}
+    .chart-box.tall{height:300px}
+    .c-8{grid-column:span 8}.c-6{grid-column:span 6}.c-4{grid-column:span 4}.c-12{grid-column:span 12}
+    .empty-viz{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);font-size:13px}
+    .empty-viz.show{display:grid}
+
+    .matrix{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:0}
+    .matrix th{background:#ecfdff;color:#075985;font-size:11px;text-transform:uppercase;letter-spacing:.05em;text-align:right;padding:8px;border-bottom:1px solid var(--border)}
+    .matrix th:first-child,.matrix td:first-child{text-align:left}
+    .matrix td{padding:7px 8px;text-align:right;border-bottom:1px solid #f0f9fb;font-variant-numeric:tabular-nums;color:#334155}
+    .matrix tr.total td{font-weight:800;border-top:2px solid var(--border);background:#f8feff}
+    .matrix tbody tr{cursor:pointer}
+    .matrix tbody tr:hover td{outline:1px solid transparent;background-blend-mode:multiply}
+
+    /* ---------- TABLES ---------- */
+    .table-wrap{overflow:auto;border-radius:10px;border:1px solid rgba(6,174,196,.16);background:#fff}
+    table.data{width:100%;border-collapse:collapse;min-width:760px}
+    table.data th{background:#ecfdff;color:#075985;font-size:11px;text-transform:uppercase;letter-spacing:.05em;text-align:left;padding:10px 12px;white-space:nowrap;border-bottom:1px solid rgba(6,174,196,.18);position:sticky;top:0;z-index:1}
+    table.data td{border-top:1px solid rgba(6,174,196,.08);padding:9px 12px;color:#334155;font-size:13px;vertical-align:top}
+    table.data tbody tr:nth-child(even) td{background:#fbfeff}
+    table.data tbody tr:hover td{background:#effdff}
+    .td-desc{max-width:280px;white-space:pre-wrap;word-break:break-word}
+    .tid{font-weight:800;color:var(--teal-dark);white-space:nowrap}
+    .empty{color:var(--muted);padding:28px;text-align:center}
+    .filters{display:grid;grid-template-columns:1.6fr repeat(3,1fr) auto;gap:8px;margin-bottom:12px}
+    .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+    .pager .btns{display:flex;gap:6px;align-items:center}
+    .action-status-select{padding:6px 8px;font-size:12.5px;min-width:112px;width:auto}
+    .view-only-status{font-size:12px;color:var(--muted)}
+    .back-row{margin-bottom:12px}
+
+    /* ---------- SUBMIT FORM ---------- */
+    .form-shell{max-width:880px}
+    .form-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px;margin-bottom:14px}
+    .section-title{display:flex;gap:10px;align-items:center;color:var(--teal-dark);font-weight:800;margin-bottom:16px;font-size:15px}
+    .step{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#0998ad,#06b6d4);color:#fff;display:grid;place-items:center;font-size:12px}
+    .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+    .full{grid-column:1/-1}
+    .field-help{font-size:12px;color:var(--muted);background:#f6feff;border:1px dashed #bce8ef;border-radius:9px;padding:9px 12px}
+    #formIssueTypeCheckboxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-bottom:10px}
+    #formIssueTypeCheckboxes .check-card{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;margin:0;padding:11px 12px;border:1px solid #d6f2f6;border-radius:10px;background:#fbfeff;font-weight:700;font-size:13px;color:var(--text);cursor:pointer;transition:border-color .15s,background .15s}
+    #formIssueTypeCheckboxes .check-card:hover{border-color:var(--teal)}
+    #formIssueTypeCheckboxes .check-card:has(input:checked){border-color:var(--teal);background:#e6fbfe;box-shadow:inset 0 0 0 1px var(--teal)}
+    #formIssueTypeCheckboxes .check-card input[type="checkbox"]{width:17px;height:17px;min-width:17px;flex:0 0 17px;margin:0;padding:0;accent-color:#06aec4;cursor:pointer}
+    #formIssueTypeCheckboxes .issue-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+    /* ---------- TOAST / MODAL / SKELETON ---------- */
+    .toast{position:fixed;right:20px;bottom:20px;background:var(--teal-deep);color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 12px 30px rgba(15,76,92,.3);display:none;max-width:420px;z-index:50;font-size:13px;font-weight:600}
+    .toast.show{display:block;animation:fade .2s}
+    .modal-bg{position:fixed;inset:0;background:rgba(11,58,70,.45);display:none;place-items:center;z-index:60;padding:20px}
+    .modal-bg.show{display:grid}
+    .modal{background:#fff;border-radius:16px;max-width:420px;width:100%;padding:26px;text-align:center;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+    .modal .ok{width:56px;height:56px;border-radius:50%;background:rgba(16,185,129,.14);color:var(--green);display:grid;place-items:center;margin:0 auto 12px;font-size:28px;font-weight:900}
+    .modal h3{margin:0 0 8px;color:var(--teal-dark)}
+    .modal p{margin:0 0 18px;color:#475569;white-space:pre-line;line-height:1.5}
+    .skel{color:transparent!important;background:linear-gradient(90deg,#e6f7fa 25%,#f4fdfe 50%,#e6f7fa 75%);background-size:200% 100%;animation:sh 1.2s infinite;border-radius:6px}
+    @keyframes sh{to{background-position:-200% 0}}
+
+    @media(max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.c-4{grid-column:span 6}.c-8{grid-column:span 12}}
+    @media(max-width:900px){
+      #loginScreen{grid-template-columns:1fr}.login-hero{padding:28px;gap:24px}.hero-copy h1{font-size:28px}
+      .app{grid-template-columns:minmax(0,1fr)}.main,.sidebar,.nav{min-width:0}
+      .sidebar{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px}
+      .brand{border:0;margin:0;padding:0}.nav-label{display:none}
+      .nav{flex-direction:row;overflow-x:auto;width:100%}
+      .nav button{padding:8px 10px;white-space:nowrap}
+      .side-foot{display:none}
+      .topbar{position:static;flex-direction:column;align-items:flex-start;padding:12px 16px}
+      .content{padding:14px}
+      .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .c-4,.c-6,.c-8{grid-column:span 12}
+      .filters,.form-grid{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <!-- ================= LOGIN ================= -->
+  <section id="loginScreen">
+    <div class="login-hero">
+      <div class="hero-logo"><img id="mainLogo" class="hq-logo" src="logo.png" alt="HQ 360" width="420" height="159"></div>
+      <div class="hero-copy">
+        <h1>IT Support Portal</h1>
+        <p>Technical support request management system — submit, track and analyse IT tickets in one place.</p>
+      </div>
+      <div class="hero-kpis">
+        <div class="hero-kpi"><b>Live Dashboard</b><span>Real-time ticket insights</span></div>
+        <div class="hero-kpi"><b>Fast Tracking</b><span>Pending → Closed</span></div>
+        <div class="hero-kpi"><b>Secure Login</b><span>User ID + PIN</span></div>
+      </div>
+    </div>
+    <div class="login-side">
+      <div class="login-card">
+        <h2>Portal Login</h2>
+        <p class="sub">Sign in with your User ID and PIN</p>
+        <form id="loginForm" onsubmit="login(event)">
+          <div class="field"><label>User ID</label><input name="userId" type="text" placeholder="IT@hq360" autocomplete="username" required></div>
+          <div class="field" style="margin-bottom:20px"><label>PIN</label><input name="pin" type="password" placeholder="Enter your PIN" autocomplete="current-password" required></div>
+          <button id="loginButton" class="btn btn-primary btn-block" type="submit">Login</button>
+        </form>
+        <button class="btn btn-block hidden install-btn" style="margin-top:10px" onclick="installApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install HQ360 IT App</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= APP ================= -->
+  <div id="app" class="app">
+    <aside class="sidebar">
+      <div class="brand"><img id="sideLogo" class="hq-logo-sm" src="logo.png" alt="HQ 360" width="420" height="159"><div class="brand-text">IT Portal</div></div>
+      <div class="nav-label">Reports</div>
+      <nav class="nav">
+        <button class="active" data-page="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard</button>
+        <button data-page="tickets" id="ticketsNav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span id="ticketsNavLabel">All Tickets</span></button>
+        <button data-page="addTicket"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Submit Ticket</button>
+        <button data-page="reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Reports</button>
+      </nav>
+      <div class="side-foot">
+        <div class="user-card"><div class="avatar" id="userAvatar">?</div><div class="user-meta"><div id="userInfo">Loading user...</div><span id="roleBadge" class="badge role-badge">Loading</span></div></div>
+        <div class="sync"><i></i><div>Connected with Google Sheet<br><span id="lastUpdated">Loading...</span></div></div>
+        <button class="btn btn-block" onclick="logout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Logout</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="topbar">
+        <div class="title"><h1 id="pageTitle">Dashboard</h1><p id="pageSubtitle">Overview of IT portal tickets and system status</p></div>
+        <div class="actions">
+          <button class="btn hidden install-btn" onclick="installApp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Install App</button>
+          <button class="btn" id="refreshBtn" onclick="loadDashboard()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Refresh</button>
+          <button class="btn btn-primary" onclick="showPage('addTicket')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Submit Ticket</button>
+        </div>
+      </div>
+
+      <div class="content">
+        <!-- ===== DASHBOARD ===== -->
+        <section id="dashboard" class="page active">
+          <div class="slicers">
+            <div class="slicer slicer-date"><label>Date Range</label>
+              <div class="seg" id="rangeSeg">
+                <button data-r="7">7D</button><button data-r="14">14D</button><button data-r="30">30D</button><button data-r="90">90D</button><button data-r="all" class="on">All</button>
+              </div>
+            </div>
+            <div class="slicer"><label>Department</label><select id="slDept" onchange="setFilter('dept',this.value)"><option value="">All</option></select></div>
+            <div class="slicer"><label>Status</label><select id="slStatus" onchange="setFilter('status',this.value)"><option value="">All</option></select></div>
+            <div class="slicer"><label>Issue Type</label><select id="slIssue" onchange="setFilter('issue',this.value)"><option value="">All</option></select></div>
+            <div class="slicer" style="flex:0 0 auto;min-width:auto"><button class="btn" onclick="clearFilters()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>Clear</button></div>
+            <div class="chips" id="filterChips"></div>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi" style="--accent:#0f4c5c" onclick="setFilter('status','')"><div class="kpi-head">Total Tickets<span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></span></div><div id="totalCount" class="kpi-value skel">0</div><div class="kpi-sub" id="totalSub">&nbsp;</div><div class="kpi-bar"><i id="totalBar" style="width:100%"></i></div></div>
+            <div class="kpi" data-st="Pending" style="--accent:#f59e0b" onclick="toggleFilter('status','Pending')"><div class="kpi-head">Pending<span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span></div><div id="pendingCount" class="kpi-value skel">0</div><div class="kpi-sub" id="pendingSub">&nbsp;</div><div class="kpi-bar"><i id="pendingBar"></i></div></div>
+            <div class="kpi" data-st="In Progress" style="--accent:#0891b2" onclick="toggleFilter('status','In Progress')"><div class="kpi-head">In Progress<span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span></div><div id="ongoingCount" class="kpi-value skel">0</div><div class="kpi-sub" id="ongoingSub">&nbsp;</div><div class="kpi-bar"><i id="ongoingBar"></i></div></div>
+            <div class="kpi" data-st="Closed" style="--accent:#10b981" onclick="toggleFilter('status','Closed')"><div class="kpi-head">Closed<span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7"/></svg></span></div><div id="closedCount" class="kpi-value skel">0</div><div class="kpi-sub" id="closedSub">&nbsp;</div><div class="kpi-bar"><i id="closedBar"></i></div></div>
+            <div class="kpi" style="--accent:#06aec4;cursor:default"><div class="kpi-head">Closure Rate<span class="kpi-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9h-9z"/></svg></span></div><div id="rateValue" class="kpi-value skel">0%</div><div class="kpi-sub" id="rateSub">&nbsp;</div><div class="kpi-bar"><i id="rateBar"></i></div></div>
+          </div>
+
+          <div class="viz-grid">
+            <div class="tile c-8"><div class="tile-h"><h3>Ticket Trend by Status</h3><span class="small" id="trendHint">Based on Timestamp</span></div><div class="tile-b"><div class="chart-box tall"><canvas id="trendChart"></canvas><div class="empty-viz" id="trendEmpty">No data for selected filters</div></div></div></div>
+            <div class="tile c-4"><div class="tile-h"><h3>Status Summary</h3><span class="small">Click to filter</span></div><div class="tile-b"><div class="chart-box tall"><canvas id="priorityChart"></canvas><div class="empty-viz" id="priorityEmpty">No data</div></div></div></div>
+
+            <div class="tile c-4"><div class="tile-h"><h3>Tickets by Issue Type</h3><span class="small">Click to filter</span></div><div class="tile-b"><div class="chart-box"><canvas id="issueTypeChart"></canvas><div class="empty-viz" id="issueTypeEmpty">No data</div></div></div></div>
+            <div class="tile c-4"><div class="tile-h"><h3>Tickets by Department</h3><span class="small">Click to filter</span></div><div class="tile-b"><div class="chart-box"><canvas id="deptDashChart"></canvas><div class="empty-viz" id="deptDashEmpty">No data</div></div></div></div>
+            <div class="tile c-4"><div class="tile-h"><h3>Department × Status</h3><span class="small">Matrix</span></div><div class="tile-b" style="overflow:auto;max-height:290px"><table class="matrix" id="matrixTable"></table></div></div>
+
+            <div class="tile c-8"><div class="tile-h"><h3>Recent Tickets</h3><button class="btn" onclick="showPage('tickets')">View All →</button></div><div class="tile-b"><div class="table-wrap"><table class="data"><thead><tr><th>Ticket ID</th><th>Employee Code</th><th>Employee</th><th>Issue Type</th><th>Status</th><th>Created By User</th><th>Timestamp</th></tr></thead><tbody id="recentTicketsBody"><tr><td colspan="7" class="empty">Loading...</td></tr></tbody></table></div></div></div>
+            <div class="tile c-4"><div class="tile-h"><h3>Top Requesters</h3><span class="small">Click to filter</span></div><div class="tile-b"><div class="chart-box tall"><canvas id="topEmpChart"></canvas><div class="empty-viz" id="topEmpEmpty">No data</div></div></div></div>
+          </div>
+        </section>
+
+        <!-- ===== TICKETS ===== -->
+        <section id="tickets" class="page">
+          <div class="back-row"><button id="ticketsBackButton" class="btn" onclick="showPage('dashboard')">← Back to Dashboard</button></div>
+          <div class="tile">
+            <div class="tile-h"><h3 id="ticketsTitle">All Tickets</h3><span class="small" id="ticketTableCount">0 records</span></div>
+            <div class="tile-b">
+              <div class="filters">
+                <input id="searchInput" placeholder="Search ticket, employee code, employee, email, department, issue..." oninput="debouncedTable()">
+                <select id="statusFilter" onchange="tablePage=1;renderTicketsTable()"><option value="">All Status</option></select>
+                <select id="issueTypeFilter" onchange="tablePage=1;renderTicketsTable()"><option value="">All Issue Types</option></select>
+                <select id="employeeCodeFilter" onchange="tablePage=1;renderTicketsTable()"><option value="">All Employee Codes</option></select>
+                <button class="btn" onclick="exportCsv()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Export CSV</button>
+              </div>
+              <div class="table-wrap" style="max-height:calc(100vh - 290px)"><table class="data"><thead><tr><th>Ticket ID</th><th>Status</th><th>Employee Code</th><th>Employee</th><th>Email</th><th>Department</th><th>Issue Type</th><th>Description</th><th>Remarks</th><th>Created By User</th><th>Action</th></tr></thead><tbody id="allTicketsBody"></tbody></table></div>
+              <div class="pager"><span id="pagerInfo"></span><div class="btns"><button class="btn" id="prevPage" onclick="changePage(-1)">‹ Prev</button><span id="pageNum"></span><button class="btn" id="nextPage" onclick="changePage(1)">Next ›</button></div></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== SUBMIT ===== -->
+        <section id="addTicket" class="page">
+          <div class="back-row"><button id="submitBackButton" class="btn" onclick="showPage('dashboard')">← Back to Dashboard</button></div>
+          <div class="form-shell">
+            <form id="ticketForm" onsubmit="submitTicket(event)">
+              <div class="form-card"><div class="section-title"><span class="step">1</span>Employee Information</div><div class="form-grid">
+                <div><label>Employee Name</label><input name="employeeName" id="ticketEmployeeName" placeholder="Auto-filled from login user" readonly required></div>
+                <div><label>Employee Code</label><input id="employeeCodeDisplay" placeholder="Auto-filled from login user" readonly required><input type="hidden" name="employeeCode" id="formEmployeeCode"></div>
+                <div class="full"><label>Department</label><select name="department" id="formDepartment" required><option value="">Select Department</option></select></div>
+                <div class="full"><div class="field-help">Employee name and code will auto-fill from your login. Department options are based on your User ID. Ticket status will be saved as Pending automatically.</div></div>
+              </div></div>
+              <div class="form-card"><div class="section-title"><span class="step">2</span>Issue Details</div>
+                <div id="formIssueTypeCheckboxes" class="checkbox-grid"></div>
+                <div class="field-help">Select one or more issue types.</div>
+              </div>
+              <button id="ticketSubmitButton" class="btn btn-primary btn-block" type="submit" style="font-size:15px;padding:14px">✈ Submit Ticket</button>
+              <div id="submitWaitMessage" class="submit-wait-message"></div>
+            </form>
+          </div>
+        </section>
+
+        <!-- ===== REPORTS ===== -->
+        <section id="reports" class="page">
+          <div class="back-row"><button id="reportsBackButton" class="btn" onclick="showPage('dashboard')">← Back to Dashboard</button></div>
+          <div class="viz-grid">
+            <div class="tile c-6"><div class="tile-h"><h3>Tickets by Department</h3><span class="small">All tickets</span></div><div class="tile-b"><div class="chart-box tall"><canvas id="departmentChart"></canvas></div></div></div>
+            <div class="tile c-6"><div class="tile-h"><h3>Tickets by Employee Code</h3><span class="small">All tickets</span></div><div class="tile-b"><div class="chart-box tall"><canvas id="employeeCodeChart"></canvas></div></div></div>
+            <div class="tile c-12"><div class="tile-h"><h3>High / Critical Tickets</h3></div><div class="tile-b"><div class="table-wrap"><table class="data"><thead><tr><th>Ticket ID</th><th>Employee Code</th><th>Employee</th><th>Issue</th><th>Status</th><th>Created By User</th><th>Timestamp</th></tr></thead><tbody id="highBody"></tbody></table></div></div></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <div id="successModal" class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="ok">✓</div><h3>Ticket submitted successfully!</h3><p id="successText"></p><button class="btn btn-primary btn-block" onclick="closeModal()">OK</button></div></div>
+
+  <script>
+    /* ===== API bridge: same calls as before (google.script.run), now sent to the Apps Script API ===== */
+    (function(){
+      function apiUrl(){return String(window.HQ360_API_URL||'').trim()}
+      function callApi(action,args){
+        const url=apiUrl();
+        if(!url||url.indexOf('PASTE_')===0)return Promise.reject(new Error('App setup incomplete: config.js mein Apps Script ka /exec link paste karein.'));
+        return fetch(url,{method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:action,args:args})})
+          .catch(()=>{throw new Error(navigator.onLine?'Server se rabta nahi ho saka. Thori der baad try karein.':'Internet connection nahi hai.')})
+          .then(r=>r.text())
+          .then(t=>{let j;try{j=JSON.parse(t)}catch(e){throw new Error('Server response theek nahi. Deployment access "Anyone" check karein.')}if(!j.ok)throw new Error(j.error||'Unknown error');return j.data});
+      }
+      function runner(){
+        let ok=function(){},fail=function(e){console.error(e)};
+        const proxy=new Proxy({},{get:function(_,name){
+          if(name==='withSuccessHandler')return function(fn){ok=fn;return proxy};
+          if(name==='withFailureHandler')return function(fn){fail=fn;return proxy};
+          if(name==='withUserObject')return function(){return proxy};
+          return function(){const args=Array.prototype.slice.call(arguments);callApi(name,args).then(d=>ok(d),e=>fail(e))};
+        }});
+        return proxy;
+      }
+      window.google=window.google||{};
+      window.google.script={get run(){return runner()}};
+    })();
+
+    /* ===== Install as app ===== */
+    let deferredInstall=null;
+    window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;document.querySelectorAll('.install-btn').forEach(b=>b.classList.remove('hidden'))});
+    window.addEventListener('appinstalled',()=>{deferredInstall=null;document.querySelectorAll('.install-btn').forEach(b=>b.classList.add('hidden'));if(window.showToast)showToast('HQ360 IT app installed.')});
+    function installApp(){if(!deferredInstall)return;deferredInstall.prompt();deferredInstall.userChoice.finally(()=>{deferredInstall=null})}
+    if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+  </script>
+  <script>
+    let token=localStorage.getItem('hq360_it_token')||'';
+    let dashboardData=null, charts={}, currentUser=null, currentPermissions=null;
+    let ticketSubmitting=false, submitCooldownTimer=null, loadingDashboard=false;
+    let tablePage=1; const TABLE_PAGE_SIZE=50;
+    const SUBMIT_COOLDOWN_SECONDS=60;
+    const DASHBOARD_LOCAL_CACHE_KEY='hq360_fast_dashboard_cache_v2';
+    const DASHBOARD_LOCAL_CACHE_MS=12*60*60*1000; // show last data instantly, always refresh in background
+    const fallbackDepartments=['Alliance1','Alliance2','Reporting','HR','Sales','Other'];
+    const fallbackStatuses=['Pending','In Progress','Closed'];
+    const fallbackIssueTypes=['Internet not working','System slow performance','Outlook','Software','Hardware','Google Drive','Server'];
+    const STATUS_ORDER=['Pending','In Progress','Closed'];
+    const STATUS_COLORS={'Pending':'#f59e0b','In Progress':'#0891b2','Closed':'#10b981'};
+    const BAR_COLOR='#06aec4', BAR_DIM='rgba(6,174,196,.28)';
+    const F={range:'all',dept:'',status:'',issue:'',emp:''};
+    const $=id=>document.getElementById(id);
+
+    document.addEventListener('DOMContentLoaded',()=>{
+      // logo is embedded only once (smaller page = faster load)
+      const logo=$('mainLogo'); if(logo&&$('sideLogo'))$('sideLogo').src=logo.src;
+      document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+      document.querySelectorAll('#rangeSeg button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#rangeSeg button').forEach(x=>x.classList.remove('on'));b.classList.add('on');F.range=b.dataset.r;renderDashboardVisuals()}));
+      setupChartDefaults();
+      token?loadDashboard():showLogin();
+    });
+
+    function showLogin(){$('loginScreen').style.display='grid';$('app').style.display='none'}
+    function showApp(){$('loginScreen').style.display='none';$('app').style.display='grid'}
+    function login(e){e.preventDefault();const data=Object.fromEntries(new FormData(e.target).entries());const btn=$('loginButton');btn.disabled=true;btn.textContent='Signing in...';google.script.run.withSuccessHandler(r=>{btn.disabled=false;btn.textContent='Login';token=r.token;localStorage.setItem('hq360_it_token',token);currentUser=r.user;currentPermissions=r.permissions;showApp();applyRoleUI();loadDashboard();}).withFailureHandler(err=>{btn.disabled=false;btn.textContent='Login';showToast('Login failed: '+err.message)}).loginUser(data)}
+    function logout(){const old=token;token='';localStorage.removeItem('hq360_it_token');try{localStorage.removeItem(DASHBOARD_LOCAL_CACHE_KEY)}catch(e){}google.script.run.logoutUser(old);dashboardData=null;showLogin();showToast('Logged out.')}
+
+    function applyRoleUI(){
+      if(!currentUser||!currentPermissions)return;
+      const nm=currentUser.name||currentUser.userId||'';
+      $('userInfo').innerHTML=`<strong>${escapeHtml(nm)}</strong>${escapeHtml(currentUser.userId||'')}${currentUser.email?'<br>'+escapeHtml(currentUser.email):''}`;
+      $('userAvatar').textContent=(nm.trim()[0]||'?').toUpperCase();
+      $('roleBadge').textContent=currentUser.role;
+      setTicketUserFields();
+      if(currentPermissions.isSelfUser){$('ticketsNavLabel').textContent='My Tickets';$('ticketsTitle').textContent='My Tickets';$('pageSubtitle').textContent='You can view and edit only tickets created by your own User ID'}
+      else if(currentPermissions.isEditorAll){$('pageSubtitle').textContent='Management access: view and edit all tickets'}
+      else if(currentPermissions.isAdmin){$('pageSubtitle').textContent='IT access: full portal control'}
+    }
+
+    function setTicketUserFields(){
+      const nameField=$('ticketEmployeeName'),codeHidden=$('formEmployeeCode'),codeDisplay=$('employeeCodeDisplay');
+      if(nameField)nameField.value=(currentUser&&currentUser.name)||'';
+      if(codeHidden)codeHidden.value=(currentUser&&currentUser.employeeCode)||'';
+      if(codeDisplay)codeDisplay.value=(currentUser&&currentUser.employeeCode)||'';
+    }
+
+    /* ---------- submit cooldown (unchanged logic) ---------- */
+    function getSubmitCooldownRemaining(){const until=Number(localStorage.getItem('hq360_ticket_submit_cooldown_until')||0);return Math.max(0,Math.ceil((until-Date.now())/1000))}
+    function startSubmitCooldown(seconds){localStorage.setItem('hq360_ticket_submit_cooldown_until',String(Date.now()+(Number(seconds||SUBMIT_COOLDOWN_SECONDS)*1000)));refreshSubmitButtonState()}
+    function refreshSubmitButtonState(){
+      const btn=$('ticketSubmitButton'),msg=$('submitWaitMessage');if(!btn||!msg)return;
+      clearTimeout(submitCooldownTimer);
+      if(ticketSubmitting){btn.disabled=true;btn.textContent='Submitting... Please wait';msg.textContent='Please wait, your ticket is being updated in the system. Do not press submit again.';msg.classList.add('show');return}
+      const remaining=getSubmitCooldownRemaining();
+      if(remaining>0){btn.disabled=true;btn.textContent='Please wait '+remaining+'s';msg.textContent='Please wait '+remaining+' seconds before submitting another ticket from the same user.';msg.classList.add('show');submitCooldownTimer=setTimeout(refreshSubmitButtonState,1000);return}
+      btn.disabled=false;btn.textContent='✈ Submit Ticket';msg.textContent='';msg.classList.remove('show');
+    }
+
+    /* ---------- local cache: instant paint, refresh in background ---------- */
+    function getLocalDashboardCache(){try{const raw=localStorage.getItem(DASHBOARD_LOCAL_CACHE_KEY);if(!raw)return null;const obj=JSON.parse(raw);if(!obj||obj.token!==token||!obj.data)return null;if(Date.now()-Number(obj.ts||0)>DASHBOARD_LOCAL_CACHE_MS)return null;return obj.data}catch(e){return null}}
+    function saveLocalDashboardCache(data){try{localStorage.setItem(DASHBOARD_LOCAL_CACHE_KEY,JSON.stringify({token,ts:Date.now(),data}))}catch(e){}}
+    function renderFastCachedDashboard(){
+      const cached=getLocalDashboardCache();
+      if(cached&&!dashboardData){showApp();prepTickets(cached);dashboardData=cached;currentUser=cached.user;currentPermissions=cached.permissions;applyRoleUI();renderDashboard(cached,true);setTicketUserFields();refreshSubmitButtonState();return true}
+      return false;
+    }
+
+    function showPage(id){
+      document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+      document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+      $(id).classList.add('active');
+      document.querySelector(`.nav button[data-page="${id}"]`)?.classList.add('active');
+      const titles={dashboard:'Dashboard',tickets:(currentPermissions&&currentPermissions.isSelfUser?'My Tickets':'All Tickets'),addTicket:'Submit Ticket',reports:'Reports'};
+      $('pageTitle').textContent=titles[id]||'Dashboard';
+      if(id==='dashboard')renderDashboardVisuals();
+      if(id==='tickets')renderTicketsTable();
+      if(id==='reports')renderReportCharts();
+      if(id==='addTicket')refreshSubmitButtonState();
+      window.scrollTo(0,0);
+    }
+
+    function setRefreshing(on){const b=$('refreshBtn');if(b)b.classList.toggle('spin',on)}
+    function loadDashboard(){
+      if(!token){showLogin();return}
+      const usedCache=renderFastCachedDashboard();
+      if(!usedCache&&!dashboardData)showToast('Loading portal...');
+      if(loadingDashboard)return; loadingDashboard=true; setRefreshing(true);
+      google.script.run.withSuccessHandler(data=>{
+        loadingDashboard=false;setRefreshing(false);
+        if(/Loading portal/.test($('toast').textContent))$('toast').classList.remove('show');
+        showApp();saveLocalDashboardCache(data);prepTickets(data);
+        dashboardData=data;currentUser=data.user;currentPermissions=data.permissions;
+        applyRoleUI();renderDashboard(data,false);setTicketUserFields();refreshSubmitButtonState();
+      }).withFailureHandler(err=>{
+        loadingDashboard=false;setRefreshing(false);
+        if(!usedCache&&!dashboardData){localStorage.removeItem('hq360_it_token');token='';showLogin()}
+        showToast(err.message);
+      }).getDashboardData(token);
+    }
+
+    /* ---------- data prep (done once per load = fast filtering) ---------- */
+    function canonStatus(s){const v=String(s||'').toLowerCase().trim();if(['closed','resolved','done','completed'].includes(v))return'Closed';if(['in progress','ongoing','progress','working','assigned'].includes(v))return'In Progress';if(['pending','new','open'].includes(v))return'Pending';return String(s||'').trim()||'Blank'}
+    function parseTs(v){if(!v)return 0;const d=new Date(v);if(!isNaN(d.getTime()))return d.getTime();const m=String(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?/);if(m)return new Date(+m[3],+m[1]-1,+m[2],+m[4],+m[5],+(m[6]||0)).getTime();return 0}
+    function prepTickets(data){(data.allTickets||[]).forEach(t=>{t._ms=parseTs(t.timestamp);t._st=canonStatus(t.status);t._issues=String(t.issueType||'').split(',').map(v=>v.trim()).filter(Boolean);t._hay=[t.ticketId,t.status,t.employeeCode,t.remarks,t.timestamp,t.employeeName,t.email,t.department,t.issueType,t.priorityType,t.issueDescription,t.createdByEmail].join(' ').toLowerCase()})}
+
+    function renderDashboard(data,fromCache){
+      $('lastUpdated').textContent='Last refresh: '+data.generatedAt+(fromCache?' (cached — updating...)':'');
+      fillDropdowns(data.dropdowns||{});
+      fillSlicers(data);
+      renderDashboardVisuals();
+      if($('tickets').classList.contains('active'))renderTicketsTable();
+      if($('reports').classList.contains('active'))renderReportCharts();
+    }
+
+    function fillDropdowns(d){
+      const statuses=d.statuses?.length?d.statuses:fallbackStatuses,issueTypes=d.issueTypes?.length?d.issueTypes:fallbackIssueTypes,depts=d.departments?.length?d.departments:fallbackDepartments,codes=d.employeeCodes?.length?d.employeeCodes:[];
+      fillSelect('statusFilter',[''].concat(statuses),'All Status');
+      fillSelect('issueTypeFilter',[''].concat(issueTypes),'All Issue Types');
+      fillSelect('employeeCodeFilter',[''].concat(codes),'All Employee Codes');
+      setTicketUserFields();
+      renderIssueTypeCheckboxes(issueTypes);
+      fillSelect('formDepartment',[''].concat(depts),'Select Department');
+    }
+    function fillSlicers(data){
+      const t=data.allTickets||[],d=data.dropdowns||{};
+      const depts=[...new Set((d.departments||[]).concat(t.map(x=>x.department).filter(Boolean)))].sort();
+      const issues=[...new Set((d.issueTypes||fallbackIssueTypes).concat(...t.map(x=>x._issues||[])))];
+      fillSelect('slDept',[''].concat(depts),'All');fillSelect('slStatus',[''].concat(STATUS_ORDER),'All');fillSelect('slIssue',[''].concat(issues),'All');
+      $('slDept').value=F.dept;$('slStatus').value=F.status;$('slIssue').value=F.issue;
+    }
+    function renderIssueTypeCheckboxes(issueTypes){
+      const box=$('formIssueTypeCheckboxes');if(!box)return;
+      const selected=[...box.querySelectorAll('input[name="issueType"]:checked')].map(x=>x.value);
+      const key=issueTypes.join('|');if(box.dataset.key===key)return; box.dataset.key=key;
+      box.innerHTML=issueTypes.map(type=>`<label class="check-card"><input type="checkbox" name="issueType" value="${escapeHtml(type)}" ${selected.includes(type)?'checked':''}><span class="issue-text">${escapeHtml(type)}</span></label>`).join('');
+    }
+    function fillSelect(id,values,firstLabel){const s=$(id);if(!s)return;const cur=s.value;const key=values.join('\u0001');if(s.dataset.key===key)return;s.dataset.key=key;s.innerHTML=values.map((v,i)=>`<option value="${escapeHtml(v)}">${escapeHtml(i===0&&v===''&&firstLabel?firstLabel:v)}</option>`).join('');if([...s.options].some(o=>o.value===cur))s.value=cur}
+
+    /* ---------- slicers / cross-filter ---------- */
+    function setFilter(k,v){F[k]=v||'';syncSlicerUI();renderDashboardVisuals()}
+    function toggleFilter(k,v){setFilter(k,F[k]===v?'':v)}
+    function clearFilters(){F.dept=F.status=F.issue=F.emp='';F.range='all';document.querySelectorAll('#rangeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.r==='all'));syncSlicerUI();renderDashboardVisuals()}
+    function syncSlicerUI(){
+      if($('slDept'))$('slDept').value=F.dept;if($('slStatus'))$('slStatus').value=F.status;if($('slIssue'))$('slIssue').value=F.issue;
+      document.querySelectorAll('.kpi[data-st]').forEach(k=>k.classList.toggle('sel',k.dataset.st===F.status));
+      const names={dept:'Department',status:'Status',issue:'Issue',emp:'Employee'};
+      $('filterChips').innerHTML=Object.keys(names).filter(k=>F[k]).map(k=>`<span class="chip">${names[k]}: ${escapeHtml(F[k])}<button title="Remove" onclick="setFilter('${k}','')">×</button></span>`).join('');
+    }
+    function filteredTickets(){
+      const all=(dashboardData&&dashboardData.allTickets)||[];
+      let cutoff=0;if(F.range!=='all'){const d=new Date();d.setHours(0,0,0,0);cutoff=d.getTime()-(Number(F.range)-1)*864e5}
+      return all.filter(t=>(!cutoff||t._ms>=cutoff)&&(!F.dept||t.department===F.dept)&&(!F.status||t._st===F.status)&&(!F.issue||t._issues.includes(F.issue))&&(!F.emp||(t.employeeName||t.employeeCode)===F.emp));
+    }
+    function countBy(list,fn){const m={};list.forEach(t=>{const v=fn(t);(Array.isArray(v)?v:[v]).forEach(k=>{k=String(k||'Blank').trim()||'Blank';m[k]=(m[k]||0)+1})});return m}
+    function sortedEntries(m,limit){const e=Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));return limit?e.slice(0,limit):e}
+
+    /* ---------- DASHBOARD VISUALS ---------- */
+    function renderDashboardVisuals(){
+      if(!dashboardData)return;
+      syncSlicerUI();
+      const t=filteredTickets();
+      const c={Pending:0,'In Progress':0,Closed:0};t.forEach(x=>{if(c[x._st]!==undefined)c[x._st]++});
+      const total=t.length,pct=n=>total?Math.round(n/total*100):0;
+      const today=new Date();today.setHours(0,0,0,0);const todayCount=t.filter(x=>x._ms>=today.getTime()).length;
+      setKpi('totalCount',total,'totalSub',todayCount+' created today');
+      setKpi('pendingCount',c.Pending,'pendingSub',pct(c.Pending)+'% of total');$('pendingBar').style.width=pct(c.Pending)+'%';
+      setKpi('ongoingCount',c['In Progress'],'ongoingSub',pct(c['In Progress'])+'% of total');$('ongoingBar').style.width=pct(c['In Progress'])+'%';
+      setKpi('closedCount',c.Closed,'closedSub',pct(c.Closed)+'% of total');$('closedBar').style.width=pct(c.Closed)+'%';
+      setKpi('rateValue',pct(c.Closed)+'%','rateSub',(c.Pending+c['In Progress'])+' still open');$('rateBar').style.width=pct(c.Closed)+'%';
+
+      renderRecentTickets(t.slice().sort((a,b)=>b._ms-a._ms).slice(0,10));
+      renderMatrix(t);
+      if(!$('dashboard').classList.contains('active')||!window.Chart)return;
+      renderTrendChart(t);
+      renderStatusDonut(c);
+      renderHBar('issueTypeChart',sortedEntries(countBy(t,x=>x._issues.length?x._issues:['Blank'])),'issue');
+      renderVBar('deptDashChart',sortedEntries(countBy(t,x=>x.department)),'dept');
+      renderHBar('topEmpChart',sortedEntries(countBy(t,x=>x.employeeName||x.employeeCode),8),'emp');
+    }
+    function setKpi(id,val,subId,sub){const el=$(id);el.classList.remove('skel');el.textContent=val;$(subId).textContent=sub}
+
+    function renderRecentTickets(t){const b=$('recentTicketsBody');if(!t.length){b.innerHTML='<tr><td colspan="7" class="empty">No tickets found.</td></tr>';return}b.innerHTML=t.map(x=>`<tr><td class="tid">${escapeHtml(x.ticketId)}</td><td>${escapeHtml(x.employeeCode)}</td><td>${escapeHtml(x.employeeName)}</td><td>${escapeHtml(x.issueType)}</td><td>${statusBadge(x.status)}</td><td>${escapeHtml(x.createdByEmail)}</td><td style="white-space:nowrap">${escapeHtml(x.timestamp)}</td></tr>`).join('')}
+
+    function renderMatrix(t){
+      const rows={};t.forEach(x=>{const d=x.department||'Blank';rows[d]=rows[d]||{Pending:0,'In Progress':0,Closed:0,total:0};if(rows[d][x._st]!==undefined)rows[d][x._st]++;rows[d].total++});
+      const keys=Object.keys(rows).sort((a,b)=>rows[b].total-rows[a].total);
+      if(!keys.length){$('matrixTable').innerHTML='<tbody><tr><td class="empty">No data</td></tr></tbody>';return}
+      const max=Math.max(1,...keys.flatMap(k=>STATUS_ORDER.map(s=>rows[k][s])));
+      const cell=(v,s)=>`<td style="background:${v?hexA(STATUS_COLORS[s],.08+.42*v/max):'transparent'}">${v}</td>`;
+      const tot={Pending:0,'In Progress':0,Closed:0,total:0};keys.forEach(k=>{STATUS_ORDER.forEach(s=>tot[s]+=rows[k][s]);tot.total+=rows[k].total});
+      $('matrixTable').innerHTML=`<thead><tr><th>Department</th><th>Pending</th><th>In Prog.</th><th>Closed</th><th>Total</th></tr></thead><tbody>${keys.map(k=>`<tr onclick="toggleFilter('dept',${escapeHtml(JSON.stringify(k))})"><td><b>${escapeHtml(k)}</b></td>${STATUS_ORDER.map(s=>cell(rows[k][s],s)).join('')}<td><b>${rows[k].total}</b></td></tr>`).join('')}<tr class="total"><td>Total</td><td>${tot.Pending}</td><td>${tot['In Progress']}</td><td>${tot.Closed}</td><td>${tot.total}</td></tr></tbody>`;
+    }
+    function hexA(hex,a){const n=parseInt(hex.slice(1),16);return`rgba(${n>>16&255},${n>>8&255},${n&255},${a.toFixed(2)})`}
+
+    /* ---------- charts (updated in place = fast) ---------- */
+    function setupChartDefaults(){
+      if(!window.Chart){setTimeout(setupChartDefaults,60);return}
+      Chart.defaults.font.family='"Segoe UI",Inter,system-ui,Arial,sans-serif';Chart.defaults.font.size=11.5;Chart.defaults.color='#64748b';
+      Chart.defaults.animation.duration=350;Chart.defaults.maintainAspectRatio=false;
+      Chart.defaults.plugins.tooltip.backgroundColor='#0b3a46';Chart.defaults.plugins.tooltip.padding=10;Chart.defaults.plugins.tooltip.cornerRadius=8;Chart.defaults.plugins.tooltip.titleFont={weight:'700'};
+      Chart.register({id:'valueLabels',afterDatasetsDraw(chart,args,opts){if(!opts||!opts.enabled)return;const ctx=chart.ctx;ctx.save();ctx.font='700 11px "Segoe UI",Arial';ctx.fillStyle='#334155';const horiz=chart.options.indexAxis==='y';chart.data.datasets.forEach((ds,di)=>{const meta=chart.getDatasetMeta(di);if(meta.hidden)return;meta.data.forEach((el,i)=>{const v=ds.data[i];if(!v)return;if(horiz){ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(v,el.x+6,el.y)}else{ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(v,el.x,el.y-4)}})});ctx.restore()}});
+      Chart.register({id:'centerText',afterDraw(chart,args,opts){if(!opts||!opts.text)return;const a=chart.chartArea;if(!a)return;const ctx=chart.ctx,x=(a.left+a.right)/2,y=(a.top+a.bottom)/2;ctx.save();ctx.textAlign='center';ctx.fillStyle='#0f172a';ctx.font='800 24px "Segoe UI",Arial';ctx.textBaseline='bottom';ctx.fillText(opts.text,x,y+6);ctx.font='600 11px "Segoe UI",Arial';ctx.fillStyle='#64748b';ctx.textBaseline='top';ctx.fillText(opts.sub||'',x,y+8);ctx.restore()}});
+      if(dashboardData)renderDashboardVisuals();
+    }
+    function drawChart(id,cfg,isEmpty){
+      const emptyEl=$(id.replace('Chart','Empty'));if(emptyEl)emptyEl.classList.toggle('show',!!isEmpty);
+      if(!window.Chart)return;const el=$(id);if(!el)return;
+      const ex=charts[id];
+      if(ex&&ex.config.type===cfg.type){ex.data=cfg.data;ex.options=cfg.options;ex.update();return}
+      destroyChart(id);charts[id]=new Chart(el.getContext('2d'),cfg);
+    }
+    function destroyChart(id){if(charts[id]){charts[id].destroy();delete charts[id]}}
+    const gridColor='rgba(6,174,196,.10)';
+    function axisOpts(horiz){const val={beginAtZero:true,ticks:{precision:0,color:'#64748b'},grid:{color:gridColor},border:{display:false}};const cat={ticks:{color:'#475569',autoSkip:false,callback:function(v){const l=this.getLabelForValue(v);return l.length>22?l.slice(0,21)+'…':l}},grid:{display:false},border:{color:'#cbd5e1'}};return horiz?{x:val,y:cat}:{x:cat,y:val}}
+
+    function renderTrendChart(t){
+      const withDate=t.filter(x=>x._ms);
+      let start,end=new Date();end.setHours(0,0,0,0);
+      if(F.range!=='all'){start=new Date(end.getTime()-(Number(F.range)-1)*864e5)}
+      else{const min=withDate.length?Math.min(...withDate.map(x=>x._ms)):end.getTime();start=new Date(min);start.setHours(0,0,0,0)}
+      const days=Math.round((end-start)/864e5)+1, monthly=days>180, weekly=!monthly&&days>45;
+      const fmtD=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric'}),fmtM=d=>d.toLocaleDateString('en-US',{month:'short',year:'2-digit'});
+      const keyOf=ms=>{const d=new Date(ms);return monthly?d.getFullYear()+'-'+d.getMonth():d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
+      const buckets=[],idx={};
+      if(monthly){const d=new Date(start.getFullYear(),start.getMonth(),1);while(d<=end){const k=keyOf(d.getTime());idx[k]=buckets.length;buckets.push({label:fmtM(d),Pending:0,'In Progress':0,Closed:0});d.setMonth(d.getMonth()+1)}}
+      else{for(let i=0;i<days;i++){const d=new Date(start.getTime()+i*864e5);const k=keyOf(d.getTime());if(weekly&&i%7){idx[k]=buckets.length-1;continue}idx[k]=buckets.length;buckets.push({label:fmtD(d),Pending:0,'In Progress':0,Closed:0})}}
+      withDate.forEach(x=>{const i=idx[keyOf(x._ms)];if(i!==undefined&&buckets[i][x._st]!==undefined)buckets[i][x._st]++});
+      $('trendHint').textContent=(monthly?'Monthly':weekly?'Weekly':'Daily')+' · based on Timestamp';
+      const ds=['Closed','Pending','In Progress'].map(s=>({label:s,data:buckets.map(b=>b[s]),borderColor:STATUS_COLORS[s],backgroundColor:hexA(STATUS_COLORS[s],.10),borderWidth:2,tension:.35,fill:true,pointRadius:buckets.length>40?0:3,pointHoverRadius:5,pointBackgroundColor:STATUS_COLORS[s]}));
+      drawChart('trendChart',{type:'line',data:{labels:buckets.map(b=>b.label),datasets:ds},options:{interaction:{mode:'index',intersect:false},plugins:{legend:{position:'top',align:'end',labels:{usePointStyle:true,boxWidth:8,color:'#334155'}}},scales:{x:{ticks:{color:'#64748b',maxTicksLimit:12,maxRotation:0},grid:{display:false},border:{color:'#cbd5e1'}},y:{beginAtZero:true,ticks:{precision:0,color:'#64748b'},grid:{color:gridColor},border:{display:false}}}}},!withDate.length);
+    }
+    function renderStatusDonut(c){
+      // "Summary" tile: shows priority if the sheet has it, otherwise status split
+      const pc=dashboardData.priorityCounts;const usePriority=pc&&Object.keys(pc).length;
+      const labels=usePriority?Object.keys(pc):STATUS_ORDER,data=usePriority?Object.values(pc):STATUS_ORDER.map(s=>c[s]);
+      const total=data.reduce((a,b)=>a+b,0);
+      const colors=usePriority?labels.map((_,i)=>['#06aec4','#f59e0b','#ef4444','#0f4c5c'][i%4]):labels.map(s=>F.status&&F.status!==s?hexA(STATUS_COLORS[s],.3):STATUS_COLORS[s]);
+      drawChart('priorityChart',{type:'doughnut',data:{labels,datasets:[{data,backgroundColor:colors,borderColor:'#fff',borderWidth:2,hoverOffset:6}]},options:{cutout:'66%',plugins:{centerText:{text:String(total),sub:'tickets'},legend:{position:'bottom',labels:{usePointStyle:true,boxWidth:8,padding:14,color:'#334155',generateLabels:ch=>ch.data.labels.map((l,i)=>({text:l+'  '+ch.data.datasets[0].data[i],fillStyle:ch.data.datasets[0].backgroundColor[i],strokeStyle:'#fff',index:i,pointStyle:'circle',fontColor:'#334155'}))}}},onClick:(e,els)=>{if(els.length&&!usePriority)toggleFilter('status',labels[els[0].index])}}},!total);
+    }
+    function barColors(labels,key){return labels.map(l=>F[key]&&F[key]!==l?BAR_DIM:BAR_COLOR)}
+    function renderHBar(id,entries,key){
+      const labels=entries.map(e=>e[0]),data=entries.map(e=>e[1]);
+      drawChart(id,{type:'bar',data:{labels,datasets:[{label:'Tickets',data,backgroundColor:barColors(labels,key),borderRadius:4,borderSkipped:'start',maxBarThickness:22,categoryPercentage:.8}]},options:{indexAxis:'y',layout:{padding:{right:26}},plugins:{legend:{display:false},valueLabels:{enabled:true}},scales:axisOpts(true),onClick:(e,els)=>{if(els.length)toggleFilter(key,labels[els[0].index])},onHover:(e,els)=>{e.native.target.style.cursor=els.length?'pointer':'default'}}},!labels.length);
+    }
+    function renderVBar(id,entries,key){
+      const labels=entries.map(e=>e[0]),data=entries.map(e=>e[1]);
+      drawChart(id,{type:'bar',data:{labels,datasets:[{label:'Tickets',data,backgroundColor:barColors(labels,key),borderRadius:4,borderSkipped:'start',maxBarThickness:34}]},options:{layout:{padding:{top:18}},plugins:{legend:{display:false},valueLabels:{enabled:true}},scales:axisOpts(false),onClick:(e,els)=>{if(els.length)toggleFilter(key,labels[els[0].index])},onHover:(e,els)=>{e.native.target.style.cursor=els.length?'pointer':'default'}}},!labels.length);
+    }
+
+    /* ---------- REPORTS ---------- */
+    function renderReportCharts(){
+      if(!dashboardData)return;
+      const t=dashboardData.allTickets||[];
+      if(window.Chart){
+        renderVBarStatic('departmentChart',sortedEntries(dashboardData.departmentCounts||countBy(t,x=>x.department)));
+        renderVBarStatic('employeeCodeChart',sortedEntries(dashboardData.employeeCodeCounts||countBy(t,x=>x.employeeCode)));
+      }
+      const high=t.filter(x=>['high','critical'].includes(String(x.priorityType||'').toLowerCase().trim())).sort((a,b)=>b._ms-a._ms);
+      $('highBody').innerHTML=high.length?high.map(x=>`<tr><td class="tid">${escapeHtml(x.ticketId)}</td><td>${escapeHtml(x.employeeCode)}</td><td>${escapeHtml(x.employeeName)}</td><td>${escapeHtml(x.issueType)}</td><td>${statusBadge(x.status)}</td><td>${escapeHtml(x.createdByEmail)}</td><td style="white-space:nowrap">${escapeHtml(x.timestamp)}</td></tr>`).join(''):'<tr><td colspan="7" class="empty">No High / Critical tickets.</td></tr>';
+    }
+    function renderVBarStatic(id,entries){const labels=entries.map(e=>e[0]),data=entries.map(e=>e[1]);drawChart(id,{type:'bar',data:{labels,datasets:[{label:'Tickets',data,backgroundColor:BAR_COLOR,borderRadius:4,borderSkipped:'start',maxBarThickness:34}]},options:{layout:{padding:{top:18}},plugins:{legend:{display:false},valueLabels:{enabled:labels.length<=25}},scales:axisOpts(false)}})}
+
+    /* ---------- TICKETS TABLE (paged + debounced search) ---------- */
+    let tableTimer=null;function debouncedTable(){clearTimeout(tableTimer);tableTimer=setTimeout(()=>{tablePage=1;renderTicketsTable()},160)}
+    function tableRows(){
+      if(!dashboardData)return[];
+      const search=$('searchInput').value.toLowerCase().trim(),status=$('statusFilter').value,issueType=$('issueTypeFilter').value,employeeCode=$('employeeCodeFilter').value;
+      return(dashboardData.allTickets||[]).filter(x=>(!search||x._hay.includes(search))&&(!status||x.status===status||x._st===status)&&(!issueType||x._issues.includes(issueType))&&(!employeeCode||x.employeeCode===employeeCode));
+    }
+    function renderTicketsTable(){
+      if(!dashboardData)return;
+      const t=tableRows(),pages=Math.max(1,Math.ceil(t.length/TABLE_PAGE_SIZE));
+      if(tablePage>pages)tablePage=pages;
+      $('ticketTableCount').textContent=t.length+' records';
+      const from=(tablePage-1)*TABLE_PAGE_SIZE,slice=t.slice(from,from+TABLE_PAGE_SIZE);
+      $('pagerInfo').textContent=t.length?`Showing ${from+1}–${from+slice.length} of ${t.length}`:'';
+      $('pageNum').textContent=`Page ${tablePage} / ${pages}`;$('prevPage').disabled=tablePage<=1;$('nextPage').disabled=tablePage>=pages;
+      const b=$('allTicketsBody');
+      if(!slice.length){b.innerHTML='<tr><td colspan="11" class="empty">No tickets found.</td></tr>';return}
+      b.innerHTML=slice.map(x=>`<tr><td class="tid">${escapeHtml(x.ticketId)}</td><td>${statusBadge(x.status)}</td><td>${escapeHtml(x.employeeCode)}</td><td>${escapeHtml(x.employeeName)}</td><td>${escapeHtml(x.email)}</td><td>${escapeHtml(x.department)}</td><td>${escapeHtml(x.issueType)}</td><td class="td-desc">${escapeHtml(x.issueDescription)}</td><td class="td-desc">${escapeHtml(x.remarks)}</td><td>${escapeHtml(x.createdByEmail)}</td><td>${statusActionDropdown(x)}</td></tr>`).join('');
+    }
+    function changePage(d){tablePage+=d;renderTicketsTable();document.querySelector('#tickets .table-wrap').scrollTop=0}
+    function exportCsv(){
+      const t=tableRows();if(!t.length){showToast('No records to export.');return}
+      const cols=[['ticketId','Ticket ID'],['status','Status'],['employeeCode','Employee Code'],['employeeName','Employee'],['email','Email'],['department','Department'],['issueType','Issue Type'],['issueDescription','Description'],['remarks','Remarks'],['createdByEmail','Created By User'],['timestamp','Timestamp']];
+      const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+      const csv=[cols.map(c=>q(c[1])).join(',')].concat(t.map(x=>cols.map(c=>q(x[c[0]])).join(','))).join('\r\n');
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='HQ360-Tickets.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+    }
+
+    function statusActionDropdown(ticket){
+      const current=String(ticket.status||'Pending').trim()||'Pending';
+      if(!currentPermissions||!currentPermissions.canUpdateStatus)return `<span class="view-only-status">View Only</span>`;
+      const ticketId=escapeJs(ticket.ticketId),currentLower=current.toLowerCase();
+      return `<select class="action-status-select" data-old-value="${escapeHtml(current)}" onchange="quickStatusChange('${ticketId}',this.value,this)">
+        <option value="Pending" ${currentLower==='pending'?'selected':''}>Pending</option>
+        <option value="In Progress" ${currentLower==='in progress'?'selected':''}>In Progress</option>
+        <option value="Closed" ${currentLower==='closed'?'selected':''}>Closed</option>
+      </select>`;
+    }
+
+    function quickStatusChange(ticketId,newStatus,selectEl){
+      if(!newStatus)return;
+      const oldValue=selectEl.getAttribute('data-old-value')||'Pending';
+      if(newStatus===oldValue)return;
+      selectEl.disabled=true;showToast('Updating ticket status...');
+      google.script.run.withSuccessHandler(r=>{
+        selectEl.disabled=false;selectEl.setAttribute('data-old-value',newStatus);selectEl.value=newStatus;
+        if(dashboardData){[dashboardData.allTickets,dashboardData.recentTickets,dashboardData.highTickets].forEach(list=>{(list||[]).forEach(t=>{if(String(t.ticketId)===String(ticketId)){t.status=newStatus;t._st=canonStatus(newStatus)}})})}
+        try{localStorage.removeItem(DASHBOARD_LOCAL_CACHE_KEY)}catch(e){}
+        showToast('Status updated successfully.');
+        renderTicketsTable();renderDashboardVisuals();
+        loadDashboard();
+      }).withFailureHandler(e=>{selectEl.disabled=false;selectEl.value=oldValue;showToast('Error: '+e.message)}).updateTicket(token,{ticketId:ticketId,status:newStatus});
+    }
+
+    function submitTicket(e){
+      e.preventDefault();
+      if(ticketSubmitting){showToast('Please wait, ticket is already submitting.');return}
+      const remaining=getSubmitCooldownRemaining();
+      if(remaining>0){showToast('Please wait '+remaining+' seconds before submitting another ticket.');refreshSubmitButtonState();return}
+      const form=e.target,fd=new FormData(form),data=Object.fromEntries(fd.entries());
+      data.issueType=fd.getAll('issueType').filter(Boolean);
+      setTicketUserFields();
+      if(!data.employeeName||!data.employeeName.trim()){showToast('Employee Name is required.');return}
+      if(!data.employeeCode||!data.employeeCode.trim()){showToast('Employee Code is missing for this User ID. Please update Users sheet column G.');return}
+      if(!data.issueType.length){showToast('Please select at least one Issue Type.');return}
+      ticketSubmitting=true;refreshSubmitButtonState();
+      google.script.run.withSuccessHandler(r=>{
+        ticketSubmitting=false;startSubmitCooldown(r.cooldownSeconds||SUBMIT_COOLDOWN_SECONDS);
+        const sentTo=r.confirmationEmail||(currentUser&&currentUser.email)||'';
+        const emailMsg=r.emailSent?'\n\nConfirmation email has been sent to '+sentTo:'';
+        $('successText').textContent='Ticket ID: '+r.ticketId+'\nStatus: Pending'+emailMsg;$('successModal').classList.add('show');
+        showToast(r.message+' Ticket ID: '+r.ticketId);
+        try{localStorage.removeItem(DASHBOARD_LOCAL_CACHE_KEY)}catch(e){}
+        form.reset();setTicketUserFields();
+        loadDashboard();showPage('dashboard');
+      }).withFailureHandler(err=>{ticketSubmitting=false;refreshSubmitButtonState();showToast('Error: '+err.message)}).createTicket(token,data);
+    }
+    function closeModal(){$('successModal').classList.remove('show')}
+
+    function statusBadge(s){const v=String(s||'').toLowerCase();let cls='badge-pending';if(['closed','resolved','done','completed'].includes(v))cls='badge-closed';else if(['ongoing','in progress','working','assigned'].includes(v))cls='badge-ongoing';return`<span class="badge ${cls}">${escapeHtml(s||'Blank')}</span>`}
+    function showToast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),3500)}
+    function escapeHtml(v){return String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#039;')}
+    function escapeJs(v){return String(v??'').replaceAll('\\','\\\\').replaceAll("'","\\'").replaceAll('"','\\"').replaceAll('\n',' ')}
+  </script>
+</body>
+</html>
